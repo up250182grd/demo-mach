@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo mach_snkrss</title>
+<meta name="claude:search" content="Demo funcional de una app de catálogo con panel de administración para una tienda de tenis, gorras y accesorios. El cliente busca, filtra, elige talla y pide o aparta por WhatsApp; el dueño ve un resumen, maneja pedidos y apartados, crea promociones, edita productos y su inventario en una hoja tipo Google Sheets. Estilo negro y blanco con acento verde lima, como una tienda en línea móvil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f2f2f2);--soft:light-dark(#5c5c58,#b4b4ae);--card:light-dark(#f3f3f0,#1a1a19);--line:light-dark(#e2e2dd,#2c2c2a);--lime:#d7f75b;--side:light-dark(#111111,#000000);--sheet:#1e7145}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--side);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:520px;margin:0 auto;min-height:100%;background:var(--bg);display:flex;flex-direction:column}
+.note{background:var(--lime);color:#111;font-size:13px;text-align:center;padding:6px 16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{flex:none}
+.logo b{font-family:'Space Grotesk',sans-serif;font-size:20px;letter-spacing:.02em}
+.logo small{display:block;color:var(--soft);font-size:13px}
+.search{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.search input{flex:1 1 180px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.search select{flex:1 1 90px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
+.chip{flex:none;height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<div class="app">
+<div class="note">Demo del plan Catálogo + Admin para @mach_snkrss · productos, precios y pedidos de ejemplo</div>
+<header>
+<div class="brand">
+<div class="logo">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#111" stroke="#fff" stroke-width="2"/><ellipse cx="20" cy="20" rx="13" ry="13" fill="none" stroke="#fff" stroke-width="1.5"/><ellipse cx="20" cy="20" rx="6" ry="13" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M7 20h26M9 13h22M9 27h22" stroke="#fff" stroke-width="1.2"/></svg>
+<div><b>MACH_SNKRSS</b><small id="sub">Snkrs. Hats. Luxury.</small></div>
+</div>
+<button class="chip" id="installBtn" type="button">Instalar</button>
+</div>
+<div class="search" id="searchRow">
+<input id="q" type="search" placeholder="Buscar: jordan, gorra, labubu…" aria-label="Buscar productos">
+<select id="fBrandF" aria-label="Filtrar por marca"><option value="">Marca</option></select>
+<select id="fSizeF" aria-label="Filtrar por talla"><option value="">Talla</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option></select>
+</div>
+</header>
+
+<style>
+main{flex:1;padding-bottom:92px}
+.promo{margin:12px 16px 4px;border-radius:16px;background:var(--ink);color:var(--bg);padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.promo h2{font-size:22px}
+.promo p{margin:2px 0 0;font-size:14px;opacity:.8}
+.promo span{flex:none;background:var(--lime);color:#111;font-weight:700;border-radius:999px;padding:6px 12px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 16px}
+.card{background:var(--card);border-radius:18px;padding:10px;border:0;text-align:left;display:flex;flex-direction:column;gap:6px}
+.pic{border-radius:12px;background:light-dark(#e9e9e4,#232321);aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden}
+.pic svg{width:86%;height:auto}
+.card h3{font-size:16px}
+.brandname{color:var(--soft);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.price{font-weight:700}
+.old{text-decoration:line-through;color:var(--soft);font-weight:400;font-size:13px;margin-left:4px}
+.tag{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--lime);color:#111;white-space:nowrap}
+.tag.b{background:light-dark(#dfe7ff,#26304d);color:var(--ink)}
+.tag.g{background:light-dark(#e4e4df,#33332f);color:var(--soft)}
+.tag.k{background:var(--ink);color:var(--bg)}
+.empty{padding:40px 16px;text-align:center;color:var(--soft)}
+</style>
+<main id="view"></main>
+
+<style>
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));z-index:6}
+nav button{height:48px;border:0;background:transparent;border-radius:12px;font-weight:600}
+nav button[aria-current=page]{background:var(--ink);color:var(--bg)}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+.panel{background:var(--bg);width:100%;max-width:520px;max-height:92%;overflow:auto;border-radius:24px 24px 0 0;padding:16px 16px 24px}
+.panel .pic{aspect-ratio:4/3}
+.close{float:right;height:44px;width:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:20px}
+.panel h2{font-size:26px;margin-top:14px}
+.panel p{color:var(--soft);margin:6px 0}
+.lbl{color:var(--ink)!important;font-weight:600;margin-top:14px!important}
+.sizes{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.sizes button{height:44px;min-width:52px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;font-weight:600}
+.sizes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.qty{display:flex;align-items:center;gap:12px;margin:8px 0}
+.qty button{height:44px;width:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:20px}
+.field{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+.acts{display:grid;gap:10px;margin-top:16px}
+.wa{display:flex;align-items:center;justify-content:center;height:54px;border-radius:16px;background:var(--lime);color:#111;font-weight:700;text-decoration:none;border:2px solid #111;text-align:center;padding:0 12px}
+.wa.alt{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wa[aria-disabled=true]{opacity:.45;pointer-events:none}
+.msg{background:var(--card);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:12px;white-space:pre-line}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;display:none;max-width:90%}
+</style>
+<nav aria-label="Secciones">
+<button type="button" id="tabShop" aria-current="page">Catálogo</button>
+<button type="button" id="tabAdmin">Mi panel</button>
+</nav>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast" role="status"></div>
+</div>
+
+<style>
+.admin{padding:12px 16px}
+.seg{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.seg button{flex:none;height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.stat{background:var(--card);border-radius:16px;padding:12px;border:0;text-align:left}
+.stat b{display:block;font-family:'Space Grotesk',sans-serif;font-size:32px;line-height:1.1}
+.stat span{font-size:14px;color:var(--soft)}
+.admin h2{font-size:22px;margin:18px 0 8px}
+.hint{margin:0 0 8px;color:var(--soft);font-size:14px}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item .pic{width:56px;flex:none;border-radius:10px}
+.item .info{flex:1}
+.item b{display:block;font-size:15px}
+.item small{color:var(--soft);font-size:13px}
+.pill{height:40px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;padding:0 12px;font-weight:600;font-size:14px;flex:none}
+.order{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;border:0;width:100%;text-align:left;display:grid;gap:4px}
+.order .row b{font-size:16px}
+.order small{color:var(--soft);font-size:14px}
+form{display:grid;gap:10px;background:var(--card);border-radius:18px;padding:14px}
+form label{font-size:13px;color:var(--soft);display:grid;gap:4px}
+form input,form select{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.primary{height:50px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:700;width:100%}
+.ghost{height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;width:100%;margin-top:10px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--ink)!important}
+.switch input{width:24px;height:24px;accent-color:#111}
+.gs{border:2px solid var(--sheet);border-radius:12px;overflow:hidden}
+.gs-top{background:var(--sheet);color:#fff;padding:8px 12px;font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gs table{width:100%;border-collapse:collapse;font-size:14px;background:light-dark(#fff,#151515)}
+.gs th{background:light-dark(#e8f0ea,#1f2a22);text-align:left;padding:6px 8px;font-weight:600;border-right:1px solid var(--line)}
+.gs td{padding:4px 8px;border-top:1px solid var(--line);border-right:1px solid var(--line)}
+.gs td input{width:64px;height:36px;border:1px solid var(--line);border-radius:6px;background:transparent;padding:0 6px;font-size:16px}
+.gs td.zero input{background:light-dark(#fde7e3,#3a1f1b)}
+</style>
+
+<script>
+{
+const KEY='mach-demo-v2';
+const seedItems=[
+{id:'p1',name:'Jordan 1 Low',brand:'Nike',cat:'Snkrs',price:3200,state:'Disponible',stock:3,sizes:['26','27','28'],c:['#f2f2ee','#5b3a29','#1e3a8a']},
+{id:'p2',name:'Veja V-10',brand:'Veja',cat:'Snkrs',price:2600,state:'Sobre pedido',stock:0,sizes:['25','26','27'],c:['#f5f3ec','#c9c2b0','#2f6f4e']},
+{id:'p3',name:'New Balance 550',brand:'New Balance',cat:'Snkrs',price:2900,state:'Disponible',stock:2,sizes:['27','28','29'],c:['#f4f4f0','#1f4d3a','#9aa19c']},
+{id:'p4',name:'Dunk Low Panda',brand:'Nike',cat:'Snkrs',price:2800,state:'Agotado',stock:0,sizes:['26','27'],c:['#f7f7f4','#141414','#141414']},
+{id:'p5',name:'Air Force 1',brand:'Nike',cat:'Snkrs',price:2400,state:'Disponible',stock:5,sizes:['25','26','27','28','29'],c:['#fafaf7','#e9e9e4','#d0d0ca']},
+{id:'p6',name:'Gorra NY 59FIFTY',brand:'New Era',cat:'Hats',price:950,state:'Disponible',stock:4,sizes:['Única'],c:['#151515','#f2f2f2','#151515']},
+{id:'p7',name:'Gorra trucker',brand:'mach',cat:'Hats',price:650,state:'Disponible',stock:6,sizes:['Única'],c:['#f2f2f2','#111111','#d7f75b']},
+{id:'p8',name:'Labubu caja sorpresa',brand:'Pop Mart',cat:'Labubus',price:1200,state:'Sobre pedido',stock:0,sizes:['Única'],c:['#f6c6d6','#7a4b9a','#ffffff']},
+{id:'p9',name:'Cangurera',brand:'Essentials',cat:'Accesorios',price:1100,state:'Disponible',stock:2,sizes:['Única'],c:['#2b2b2b','#4a4a4a','#d7f75b']},
+{id:'p10',name:'Calcetas pack x3',brand:'Nike',cat:'Accesorios',price:350,state:'Disponible',stock:10,sizes:['Única'],c:['#f5f5f2','#111111','#cfcfca']}];
+const seedOrders=[
+{id:'o1',who:'Carlos',item:'Jordan 1 Low',size:'27',qty:1,kind:'Pedido',del:'Envío a León',status:'Nuevo',total:2560,paid:0},
+{id:'o2',who:'Ana',item:'Gorra NY 59FIFTY',size:'Única',qty:1,kind:'Apartado',del:'Recoge en Ags',status:'Apartado',total:950,paid:475,due:'20 dic'},
+{id:'o3',who:'Luis',item:'New Balance 550',size:'28',qty:1,kind:'Pedido',del:'Envío a Zacatecas',status:'Enviado',total:2320,paid:2320}];
+const seedPromo={name:'Fin de año',pct:20,cat:'Snkrs',ends:'31 dic',active:true};
+const fresh=()=>({items:seedItems.map(o=>({...o,sizes:[...o.sizes],c:[...o.c]})),orders:seedOrders.map(o=>({...o})),promo:{...seedPromo}});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(Number(n)).toLocaleString('es-MX');
+const cats=['Todo','Snkrs','Hats','Labubus','Accesorios'];
+const states=['Disponible','Sobre pedido','Agotado'];
+const flow=['Nuevo','Apartado','Liquidado','Enviado'];
+let cat='Todo',tab='shop',sub='resumen';
+const $=id=>document.getElementById(id);
+
+const promoOn=p=>S.promo.active&&(S.promo.cat==='Todo'||S.promo.cat===p.cat);
+const priceOf=p=>promoOn(p)?p.price*(1-S.promo.pct/100):p.price;
+const priceHtml=p=>promoOn(p)?`<span class="price">${money(priceOf(p))}<span class="old">${money(p.price)}</span></span>`:`<span class="price">${money(p.price)}</span>`;
+const tagCls=s=>s==='Disponible'?'tag':s==='Sobre pedido'?'tag b':'tag g';
+const ordCls=s=>s==='Nuevo'?'tag':s==='Apartado'?'tag b':s==='Liquidado'?'tag k':'tag g';
+
+function art(p){
+const [a,b,c]=p.c.map(esc);
+if(p.cat==='Snkrs')return `<svg viewBox="0 0 200 120" aria-hidden="true"><ellipse cx="100" cy="106" rx="86" ry="7" fill="#000" opacity=".12"/><path d="M18 92c0-14 8-22 22-26l34-10c10-3 18-14 22-26 2-6 8-8 13-5l20 13c8 5 16 8 26 9 18 2 30 12 30 30v14c0 6-4 9-10 9H28c-6 0-10-3-10-8z" fill="${a}" stroke="#111" stroke-width="3"/><path d="M18 92h167v6c0 6-4 9-10 9H28c-6 0-10-3-10-8z" fill="${c}" stroke="#111" stroke-width="3"/><path d="M60 70c22-4 46-6 74 2l18 4c10 2 18 6 22 12" fill="none" stroke="${b}" stroke-width="10" stroke-linecap="round"/><path d="M104 34l8 10M112 30l8 10M120 34l8 10" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg>`;
+if(p.cat==='Hats')return `<svg viewBox="0 0 200 140" aria-hidden="true"><ellipse cx="100" cy="124" rx="80" ry="8" fill="#000" opacity=".12"/><path d="M40 92c0-40 26-66 60-66s60 26 60 66z" fill="${a}" stroke="#111" stroke-width="3"/><path d="M100 26v66M70 34c-6 18-8 38-8 58M130 34c6 18 8 38 8 58" stroke="#111" stroke-width="2" opacity=".35"/><path d="M28 92h144c10 0 16 6 16 12s-6 10-16 10H60c-20 0-32-8-32-22z" fill="${c}" stroke="#111" stroke-width="3"/><circle cx="100" cy="26" r="6" fill="${b}" stroke="#111" stroke-width="2"/><path d="M82 62h36" stroke="${b}" stroke-width="8" stroke-linecap="round"/></svg>`;
+if(p.cat==='Labubus')return `<svg viewBox="0 0 200 150" aria-hidden="true"><ellipse cx="100" cy="136" rx="70" ry="7" fill="#000" opacity=".12"/><path d="M50 52l50-24 50 24v76l-50 10-50-10z" fill="${a}" stroke="#111" stroke-width="3"/><path d="M50 52l50 16 50-16M100 68v70" fill="none" stroke="#111" stroke-width="3"/><path d="M70 30l30 14 30-14" fill="none" stroke="${b}" stroke-width="8" stroke-linecap="round"/><text x="75" y="112" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="26" fill="${b}">?</text><text x="118" y="112" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="26" fill="${b}">?</text></svg>`;
+return `<svg viewBox="0 0 200 140" aria-hidden="true"><ellipse cx="100" cy="126" rx="72" ry="7" fill="#000" opacity=".12"/><path d="M30 40c40-26 100-26 140 0" fill="none" stroke="${b}" stroke-width="8"/><rect x="36" y="52" width="128" height="64" rx="28" fill="${a}" stroke="#111" stroke-width="3"/><path d="M52 78h96" stroke="${c}" stroke-width="6" stroke-linecap="round"/><rect x="92" y="88" width="16" height="12" rx="3" fill="${c}"/></svg>`;
+}
+
+const view=$('view'),q=$('q'),fSize=$('fSizeF'),fBrand=$('fBrandF');
+function fillBrands(){const cur=fBrand.value;const bs=[...new Set(S.items.map(p=>p.brand))].sort();fBrand.innerHTML='<option value="">Marca</option>'+bs.map(b=>`<option${b===cur?' selected':''}>${esc(b)}</option>`).join('')}
+
+function renderShop(){
+const t=q.value.trim().toLowerCase(),sz=fSize.value,br=fBrand.value;
+const list=S.items.filter(p=>(cat==='Todo'||p.cat===cat)&&(!t||(p.name+' '+p.brand+' '+p.cat).toLowerCase().includes(t))&&(!sz||p.sizes.includes(sz))&&(!br||p.brand===br));
+const pr=S.promo;
+view.innerHTML=`<div class="chips" role="group" aria-label="Categorías">${cats.map(c=>`<button type="button" class="chip" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}</div>
+${pr.active?`<div class="promo"><div><h2>${esc(pr.name)}</h2><p>${esc(pr.pct)}% en ${pr.cat==='Todo'?'toda la tienda':esc(pr.cat)} · hasta el ${esc(pr.ends)}</p></div><span>-${esc(pr.pct)}%</span></div>`:''}
+${list.length?`<div class="grid">${list.map(p=>`<button type="button" class="card" data-id="${esc(p.id)}"><div class="pic">${art(p)}</div><span class="brandname">${esc(p.brand)}</span><h3>${esc(p.name)}</h3><div class="row">${priceHtml(p)}<span class="${tagCls(p.state)}">${esc(p.state)}</span></div></button>`).join('')}</div>`:`<p class="empty">No encontramos nada con esa búsqueda. Prueba otra talla, marca o categoría.</p>`}`;
+}
+
+let pick={};
+const sheet=$('sheet'),panel=$('panel');
+const openSheet=h=>{panel.innerHTML=`<button type="button" class="close" data-x="1" aria-label="Cerrar">×</button>`+h;sheet.classList.add('open')};
+const closeSheet=()=>sheet.classList.remove('open');
+function openProduct(id){const p=S.items.find(x=>x.id===id);if(!p)return;pick={id,size:p.sizes.length===1?p.sizes[0]:'',qty:1,who:'',del:'Envío'};drawProduct()}
+function drawProduct(){
+const keep=sheet.classList.contains('open')?panel.scrollTop:0;
+requestAnimationFrame(()=>{panel.scrollTop=keep});
+const p=S.items.find(x=>x.id===pick.id);
+const total=priceOf(p)*pick.qty,half=total/2;
+const ready=p.state!=='Agotado'&&pick.size&&pick.who.trim();
+const base=`${p.name} (${p.brand})\nTalla: ${pick.size||'—'} · Cantidad: ${pick.qty}\nEntrega: ${pick.del}\nNombre: ${pick.who||'—'}`;
+const tPed=`Hola, quiero pedir:\n${base}\nTotal: ${money(total)}\n¿Sigue disponible?`;
+const tApa=`Hola, quiero apartar:\n${base}\nAnticipo 50%: ${money(half)} de ${money(total)}`;
+openSheet(`<div class="pic">${art(p)}</div>
+<h2>${esc(p.name)}</h2><p>${esc(p.brand)} · ${esc(p.cat)}</p>
+<div class="row">${priceHtml(p).replace('class="price"','class="price" style="font-size:22px"')}<span class="${tagCls(p.state)}">${esc(p.state)}</span></div>
+<p class="lbl">${p.sizes[0]==='Única'?'Talla única':'Elige tu talla'}</p>
+<div class="sizes">${p.sizes.map(s=>`<button type="button" data-size="${esc(s)}" aria-pressed="${s===pick.size}">${esc(s)}</button>`).join('')}</div>
+<p class="lbl">Cantidad</p>
+<div class="qty"><button type="button" data-q="-1" aria-label="Menos">−</button><b>${pick.qty}</b><button type="button" data-q="1" aria-label="Más">+</button></div>
+<div class="two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">
+<label><span class="brandname">Tu nombre</span><input class="field" id="who" value="${esc(pick.who)}" placeholder="Ej. Carlos" autocomplete="given-name"></label>
+<label><span class="brandname">Entrega</span><select class="field" id="del"><option${pick.del==='Envío'?' selected':''}>Envío</option><option${pick.del==='Recoge en Ags'?' selected':''}>Recoge en Ags</option></select></label>
+</div>
+<div class="acts">
+<a class="wa" data-order="Pedido" href="https://wa.me/?text=${encodeURIComponent(tPed)}" target="_blank" rel="noopener" aria-disabled="${!ready}">${p.state==='Agotado'?'Agotado':ready?'Pedir por WhatsApp · '+money(total):'Elige talla y escribe tu nombre'}</a>
+${p.state!=='Agotado'?`<a class="wa alt" data-order="Apartado" href="https://wa.me/?text=${encodeURIComponent(tApa)}" target="_blank" rel="noopener" aria-disabled="${!ready}">Apartar con 50% · ${money(half)}</a>`:''}
+</div>
+<div class="msg">Así te llega el mensaje:\n${esc(tPed)}</div>
+<p style="font-size:13px">En la versión real el mensaje llega directo a tu WhatsApp, y el pedido queda guardado en tu panel.</p>`);
+}
+panel.addEventListener('click',e=>{
+if(e.target.closest('[data-x]')){closeSheet();return}
+const s=e.target.closest('[data-size]');if(s){pick.size=s.dataset.size;drawProduct();return}
+const qb=e.target.closest('[data-q]');if(qb){pick.qty=Math.max(1,pick.qty+Number(qb.dataset.q));drawProduct();return}
+const o=e.target.closest('[data-order]');
+if(o&&o.getAttribute('aria-disabled')!=='true'){
+const p=S.items.find(x=>x.id===pick.id),total=priceOf(p)*pick.qty,ap=o.dataset.order==='Apartado';
+S.orders.unshift({id:'o'+Date.now(),who:pick.who.trim(),item:p.name,size:pick.size,qty:pick.qty,kind:o.dataset.order,del:pick.del,status:ap?'Apartado':'Nuevo',total,paid:0,due:ap?'en 15 días':''});
+save();toast('Pedido guardado en tu panel');setTimeout(closeSheet,300);
+}
+const ob=e.target.closest('[data-adv]');if(ob){const od=S.orders.find(x=>x.id===ob.dataset.adv);od.status=flow[Math.min(flow.indexOf(od.status)+1,flow.length-1)];if(od.status==='Liquidado'||od.status==='Enviado')od.paid=od.total;save();openOrder(od.id);renderAdmin();return}
+const del=e.target.closest('[data-delp]');if(del){S.items=S.items.filter(x=>x.id!==del.dataset.delp);save();closeSheet();renderAdmin();toast('Producto eliminado');return}
+});
+panel.addEventListener('input',e=>{if(e.target.id==='who'){pick.who=e.target.value;const pos=e.target.selectionStart;drawProduct();const w=$('who');w.focus();w.setSelectionRange(pos,pos)}});
+panel.addEventListener('change',e=>{if(e.target.id==='del'){pick.del=e.target.value;drawProduct()}});
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+function openOrder(id){
+const o=S.orders.find(x=>x.id===id);
+const rest=o.total-o.paid;
+const avisa=o.status==='Apartado'?`Hola ${o.who}, tu apartado de ${o.item} está listo. Te faltan ${money(rest)} para liquidar.`:o.status==='Enviado'?`Hola ${o.who}, tu ${o.item} ya va en camino.`:`Hola ${o.who}, recibimos tu pedido de ${o.item}. ¿Te confirmo el pago?`;
+const next=flow[flow.indexOf(o.status)+1];
+openSheet(`<h2>${esc(o.kind)} de ${esc(o.who)}</h2>
+<p>${esc(o.item)} · Talla ${esc(o.size)} · x${esc(o.qty)}</p>
+<div class="msg">Entrega: ${esc(o.del)}\nTotal: ${money(o.total)}\nPagado: ${money(o.paid)}\nPor pagar: ${money(rest)}${o.due?'\nLiquida: '+esc(o.due):''}\nEstado: ${esc(o.status)}</div>
+<div class="acts">
+${next?`<button type="button" class="primary" data-adv="${esc(o.id)}">Marcar como ${esc(next)}</button>`:'<p style="text-align:center">Pedido completado</p>'}
+<a class="wa" href="https://wa.me/?text=${encodeURIComponent(avisa)}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
+</div>`);
+}
+
+function openEdit(id){
+const p=S.items.find(x=>x.id===id);
+openSheet(`<h2>Editar producto</h2>
+<form id="editForm" data-id="${esc(p.id)}" style="margin-top:12px">
+<label>Nombre<input id="eName" value="${esc(p.name)}" required></label>
+<div class="two"><label>Precio<input id="ePrice" type="number" inputmode="numeric" value="${esc(p.price)}" required></label><label>Stock<input id="eStock" type="number" inputmode="numeric" value="${esc(p.stock)}"></label></div>
+<label>Estado<select id="eState">${states.map(s=>`<option${s===p.state?' selected':''}>${s}</option>`).join('')}</select></label>
+<label>Tallas (separadas por coma)<input id="eSizes" value="${esc(p.sizes.join(', '))}"></label>
+<button class="primary" type="submit">Guardar cambios</button>
+</form>
+<button type="button" class="ghost" data-delp="${esc(p.id)}">Eliminar producto</button>`);
+}
+panel.addEventListener('submit',e=>{
+if(e.target.id!=='editForm')return;
+e.preventDefault();
+const p=S.items.find(x=>x.id===e.target.dataset.id),v=i=>$(i).value.trim();
+p.name=v('eName')||p.name;p.price=Number(v('ePrice'))||p.price;p.stock=Math.max(0,Number(v('eStock'))||0);p.state=v('eState');p.sizes=v('eSizes')?v('eSizes').split(',').map(s=>s.trim()).filter(Boolean):['Única'];
+save();closeSheet();renderAdmin();toast('Cambios guardados');
+});
+
+function renderAdmin(){
+const n=f=>S.orders.filter(f).length;
+const segs=[['resumen','Resumen'],['pedidos','Pedidos'],['productos','Productos'],['promos','Promociones'],['sheets','Google Sheets']];
+let body='';
+if(sub==='resumen'){
+body=`<div class="stats">
+<button type="button" class="stat" data-go="pedidos"><b>${n(o=>o.status==='Nuevo')}</b><span>Pedidos nuevos</span></button>
+<button type="button" class="stat" data-go="pedidos"><b>${n(o=>o.status==='Apartado')}</b><span>Apartados por liquidar</span></button>
+<button type="button" class="stat" data-go="productos"><b>${S.items.filter(p=>p.state==='Agotado').length}</b><span>Agotados</span></button>
+<button type="button" class="stat" data-go="productos"><b>${S.items.length}</b><span>Productos</span></button>
+</div>
+<div class="order" style="cursor:default"><div class="row"><b>Promoción</b><span class="${S.promo.active?'tag':'tag g'}">${S.promo.active?'Activa':'Apagada'}</span></div><small>${esc(S.promo.name)} · ${esc(S.promo.pct)}% en ${esc(S.promo.cat)} · hasta el ${esc(S.promo.ends)}</small></div>
+<h2>Últimos pedidos</h2>${orderList(S.orders.slice(0,3))}
+<button type="button" class="primary" data-go="productos" style="margin-top:6px">+ Subir producto</button>`;
+}
+if(sub==='pedidos')body=`<p class="hint">Toca un pedido para ver el detalle, avanzar su estado o avisarle al cliente.</p>${orderList(S.orders)}`;
+if(sub==='productos')body=`<p class="hint">Toca el estado para cambiarlo, o el nombre para editar precio, stock y tallas.</p>
+${S.items.map(p=>`<div class="item"><div class="pic">${art(p)}</div><button type="button" class="info" data-edit="${esc(p.id)}" style="border:0;background:none;text-align:left;padding:0"><b>${esc(p.name)}</b><small>${esc(p.cat)} · ${money(p.price)} · stock ${esc(p.stock)}</small></button><button type="button" class="pill" data-state="${esc(p.id)}">${esc(p.state)}</button></div>`).join('')}
+<h2>Subir producto</h2>
+<form id="addForm">
+<label>Nombre<input id="fName" required placeholder="Ej. Jordan 4 Retro"></label>
+<div class="two"><label>Marca<input id="fBrand" required placeholder="Nike"></label><label>Precio<input id="fPrice" type="number" inputmode="numeric" required placeholder="3000"></label></div>
+<div class="two"><label>Categoría<select id="fCat">${cats.slice(1).map(c=>`<option>${c}</option>`).join('')}</select></label><label>Stock<input id="fStock" type="number" inputmode="numeric" value="1"></label></div>
+<label>Tallas (separadas por coma)<input id="fSizes" placeholder="26, 27, 28 o Única"></label>
+<button class="primary" type="submit">Publicar</button>
+</form>`;
+if(sub==='promos')body=`<p class="hint">La promoción activa sale en el catálogo con el precio rebajado.</p>
+<form id="promoForm">
+<label>Nombre<input id="pName" value="${esc(S.promo.name)}" required></label>
+<div class="two"><label>Descuento %<input id="pPct" type="number" inputmode="numeric" min="1" max="90" value="${esc(S.promo.pct)}" required></label><label>Aplica a<select id="pCat">${cats.map(c=>`<option${c===S.promo.cat?' selected':''}>${c}</option>`).join('')}</select></label></div>
+<label>Termina<input id="pEnds" value="${esc(S.promo.ends)}" placeholder="31 dic"></label>
+<label class="switch">Promoción activa<input type="checkbox" id="pOn"${S.promo.active?' checked':''}></label>
+<button class="primary" type="submit">Guardar promoción</button>
+</form>`;
+if(sub==='sheets')body=`<p class="hint">Tu inventario vive en una hoja de Google Sheets conectada a la app. Cambia el stock aquí: si lo pones en 0, el producto sale como Agotado en el catálogo.</p>
+<div class="gs"><div class="gs-top"><span>Inventario_mach</span><span>Conectado · se actualiza solo</span></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Producto</th><th>Stock</th><th>Estado en la app</th></tr></thead><tbody>
+${S.items.map(p=>`<tr><td>${esc(p.name)}</td><td class="${p.stock<=0?'zero':''}"><input type="number" inputmode="numeric" min="0" data-stock="${esc(p.id)}" value="${esc(p.stock)}" aria-label="Stock de ${esc(p.name)}"></td><td><span class="${tagCls(p.state)}">${esc(p.state)}</span></td></tr>`).join('')}
+</tbody></table></div></div>
+<p class="hint" style="margin-top:8px">Simulación: en la versión real esta es tu hoja de Google Sheets, y la puedes editar desde la app de Sheets en tu cel.</p>`;
+view.innerHTML=`<div class="admin"><div class="seg" role="group" aria-label="Secciones del panel">${segs.map(([k,l])=>`<button type="button" data-sub="${k}" aria-pressed="${k===sub}">${l}</button>`).join('')}</div>${body}
+<button type="button" class="ghost" id="resetBtn" style="margin-top:18px">Volver al demo original</button></div>`;
+}
+const orderList=l=>l.length?l.map(o=>`<button type="button" class="order" data-ord="${esc(o.id)}"><div class="row"><b>${esc(o.who)} · ${esc(o.kind)}</b><span class="${ordCls(o.status)}">${esc(o.status)}</span></div><small>${esc(o.item)} · Talla ${esc(o.size)} · x${esc(o.qty)} · ${esc(o.del)}</small><small>Total ${money(o.total)} · pagado ${money(o.paid)}</small></button>`).join(''):'<p class="empty">Aún no hay pedidos.</p>';
+
+view.addEventListener('click',e=>{
+const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;renderShop();return}
+const card=e.target.closest('.card[data-id]');if(card){openProduct(card.dataset.id);return}
+const sg=e.target.closest('[data-sub]');if(sg){sub=sg.dataset.sub;renderAdmin();return}
+const g=e.target.closest('[data-go]');if(g){sub=g.dataset.go;renderAdmin();window.scrollTo(0,0);return}
+const od=e.target.closest('[data-ord]');if(od){openOrder(od.dataset.ord);return}
+const ed=e.target.closest('[data-edit]');if(ed){openEdit(ed.dataset.edit);return}
+const st=e.target.closest('[data-state]');
+if(st){const p=S.items.find(x=>x.id===st.dataset.state);p.state=states[(states.indexOf(p.state)+1)%3];save();renderAdmin();toast(p.name+': '+p.state);return}
+if(e.target.id==='resetBtn'){S=fresh();save();fillBrands();renderAdmin();toast('Demo restablecido')}
+});
+view.addEventListener('change',e=>{
+const inp=e.target.closest('[data-stock]');if(!inp)return;
+const p=S.items.find(x=>x.id===inp.dataset.stock);p.stock=Math.max(0,Number(inp.value)||0);
+if(p.stock===0&&p.state==='Disponible')p.state='Agotado';
+if(p.stock>0&&p.state==='Agotado')p.state='Disponible';
+save();renderAdmin();toast(p.name+' ahora sale como '+p.state);
+});
+view.addEventListener('submit',e=>{
+e.preventDefault();
+const v=id=>$(id).value.trim();
+if(e.target.id==='addForm'){
+const sizes=v('fSizes')?v('fSizes').split(',').map(s=>s.trim()).filter(Boolean):['Única'];
+const pal=[['#f4f4f0','#111111','#d7f75b'],['#151515','#d7f75b','#151515'],['#f5f3ec','#3b5bdb','#111111']][S.items.length%3];
+const stock=Math.max(0,Number(v('fStock'))||0);
+S.items.unshift({id:'n'+Date.now(),name:v('fName'),brand:v('fBrand'),cat:v('fCat'),price:Number(v('fPrice'))||0,state:stock>0?'Disponible':'Agotado',stock,sizes,c:pal});
+save();fillBrands();renderAdmin();toast('Publicado: ya aparece en el catálogo');
+}
+if(e.target.id==='promoForm'){
+S.promo={name:v('pName'),pct:Math.min(90,Math.max(1,Number(v('pPct'))||10)),cat:v('pCat'),ends:v('pEnds')||'—',active:$('pOn').checked};
+save();renderAdmin();toast(S.promo.active?'Promoción activa en el catálogo':'Promoción apagada');
+}
+});
+
+const tabShop=$('tabShop'),tabAdmin=$('tabAdmin'),searchRow=$('searchRow');
+function go(t){tab=t;tabShop.setAttribute('aria-current',t==='shop'?'page':'false');tabAdmin.setAttribute('aria-current',t==='admin'?'page':'false');searchRow.style.display=t==='shop'?'flex':'none';$('sub').textContent=t==='shop'?'Snkrs. Hats. Luxury.':'Panel del dueño';t==='shop'?renderShop():renderAdmin();window.scrollTo(0,0)}
+tabShop.addEventListener('click',()=>go('shop'));
+tabAdmin.addEventListener('click',()=>go('admin'));
+q.addEventListener('input',renderShop);fSize.addEventListener('change',renderShop);fBrand.addEventListener('change',renderShop);
+
+const tEl=$('toast');let tt;
+function toast(m){tEl.textContent=m;tEl.style.display='block';clearTimeout(tt);tt=setTimeout(()=>tEl.style.display='none',2200)}
+$('installBtn').addEventListener('click',()=>openSheet(`<h2>Instala la app</h2><p style="color:var(--ink)">Tus clientes la guardan en su celular con un toque:</p><div class="msg">iPhone: botón Compartir → “Agregar a inicio”.\nAndroid: menú ⋮ → “Instalar app”.</div><p>Queda con el ícono de mach_snkrss, junto a sus otras apps.</p>`));
+fillBrands();go('shop');
+}
+</script>
+</body>
+</html>
